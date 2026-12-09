@@ -32,3 +32,7 @@ class GloveLogReg(BaseTextClassifier):
     def predict(self, texts: Sequence[str]) -> list[str]:
         X = self.vectorizer.transform(list(texts))
         return list(self.clf.predict(X))
+
+    def predict_proba(self, texts: Sequence[str]):
+        X = self.vectorizer.transform(list(texts))
+        return list(self.clf.classes_), self.clf.predict_proba(X)

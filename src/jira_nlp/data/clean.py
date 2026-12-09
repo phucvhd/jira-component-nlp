@@ -57,6 +57,18 @@ def clean_text(s: str | None) -> str:
     return s
 
 
+def build_text(summary: str | None, description: str | None,
+               max_desc_chars: int = 1500) -> str:
+    """The model input for one issue: cleaned summary + ". " + cleaned description.
+
+    Training (:func:`clean_record`) and serving (``jira_nlp.serve``) both call this,
+    so a live request is turned into text exactly as the training issues were.
+    """
+    summary = _EMAIL.sub(" ", summary or "").strip()
+    desc = clean_text(description)[:max_desc_chars]
+    return clean_text(summary + ". " + desc) if desc else clean_text(summary)
+
+
 def _iter_records(src: Path) -> Iterable[dict]:
     with open(src, encoding="utf-8") as f:
         for line in f:
@@ -91,7 +103,7 @@ def clean_record(rec: dict, top_labels: set[str], max_desc_chars: int) -> dict |
 
     summary = _EMAIL.sub(" ", fields.get("summary") or "").strip()
     desc = clean_text(fields.get("description"))[:max_desc_chars]
-    text = clean_text(summary + ". " + desc) if desc else clean_text(summary)
+    text = build_text(summary, fields.get("description"), max_desc_chars)
     if not text:
         return None
 

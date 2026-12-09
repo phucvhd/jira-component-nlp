@@ -66,3 +66,14 @@ class TfidfKNN(BaseTextClassifier):
         labels = self.retriever.labels
         # Majority vote; ties go to the nearest neighbour (Counter keeps insertion order).
         return [Counter(labels[j] for j in row).most_common(1)[0][0] for row in idx]
+
+    def predict_proba(self, texts: Sequence[str]):
+        """Share of the k neighbours' votes each class gets."""
+        classes = sorted(set(self.retriever.labels))
+        pos = {c: i for i, c in enumerate(classes)}
+        idx = self.retriever.top_k_indices(list(texts), self.k)
+        scores = np.zeros((len(idx), len(classes)))
+        for r, row in enumerate(idx):
+            for j in row:
+                scores[r, pos[self.retriever.labels[j]]] += 1.0 / len(row)
+        return classes, scores

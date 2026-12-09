@@ -6,6 +6,8 @@ clean     Clean raw JIRA JSONL into the model-ready dataset.
 fetch     Collect raw issues from the Apache JIRA REST API.
 train     Train and evaluate a single model on the shared split.
 compare   Train several models and write a comparison table + chart.
+export    Train models on the shared split and save them for the API.
+serve     Start the HTTP API (one POST /predict/<model> endpoint per model).
 models    List the available models.
 """
 from __future__ import annotations
@@ -65,16 +67,24 @@ def cmd_train(args) -> int:
     return 0
 
 
+def _expand_models(requested: list[str] | None) -> list[str] | None:
+    """Expand group names; print an error and return None if a name is unknown."""
+    names: list[str] = []
+    for n in requested or ["light"]:
+        names.extend(m for m in MODEL_GROUPS.get(n, [n]) if m not in names)
+    unknown = [n for n in names if n not in ALL_MODELS]
+    if unknown:
+        print(f"Unknown model(s): {', '.join(unknown)}. Run `jira-nlp models`.", file=sys.stderr)
+        return None
+    return names
+
+
 def cmd_compare(args) -> int:
     from jira_nlp.pipeline import compare
 
     cfg = _load_cfg(args)
-    names: list[str] = []
-    for n in args.models or ["light"]:
-        names.extend(MODEL_GROUPS.get(n, [n]))
-    unknown = [n for n in names if n not in ALL_MODELS]
-    if unknown:
-        print(f"Unknown model(s): {', '.join(unknown)}. Run `jira-nlp models`.", file=sys.stderr)
+    names = _expand_models(args.models)
+    if names is None:
         return 2
     llm = [n for n in names if n in LLM_MODELS]
     if llm and args.eval_limit is None:
@@ -84,6 +94,34 @@ def cmd_compare(args) -> int:
                     reports_dir=args.reports if args.save else None,
                     eval_limit=args.eval_limit, seeds=args.seeds)
     print(table.to_string(index=False))
+    return 0
+
+
+def cmd_export(args) -> int:
+    from jira_nlp.serve.export import export_models
+
+    names = _expand_models(args.models)
+    if names is None:
+        return 2
+    for meta in export_models(names, _load_cfg(args), out_dir=args.out,
+                              use_sample=args.sample, score_test=not args.no_score):
+        test = meta.get("test")
+        score = (f"acc={test['accuracy']:.3f}  macro-F1={test['macro_f1']:.3f}"
+                 if test else "not scored")
+        print(f"  {meta['model']:<15} {meta['train_seconds']:>7.1f}s  {score}")
+    print(f"Saved to {args.out}/. Start the API with: jira-nlp serve --artifacts {args.out}")
+    return 0
+
+
+def cmd_serve(args) -> int:
+    try:
+        import uvicorn
+        from jira_nlp.serve.app import create_app
+    except ImportError:
+        print("The API needs FastAPI and uvicorn: pip install -e '.[serve]'", file=sys.stderr)
+        return 2
+    app = create_app(args.artifacts, preload=args.preload, cfg=_load_cfg(args))
+    uvicorn.run(app, host=args.host, port=args.port)
     return 0
 
 
@@ -144,6 +182,25 @@ def build_parser() -> argparse.ArgumentParser:
                       help="repeat stochastic models once per seed; report mean and SD "
                            "(deterministic models and DistilBERT run once)")
     pcmp.set_defaults(func=cmd_compare)
+
+    pe = sub.add_parser("export", help="train models and save them for the API")
+    pe.add_argument("--models", nargs="+", default=None,
+                    help="model names and/or groups: light, llm, all (default: light)")
+    pe.add_argument("--out", default="artifacts/serve")
+    pe.add_argument("--config", default=None)
+    pe.add_argument("--sample", action="store_true", help="train on the small committed sample")
+    pe.add_argument("--no-score", action="store_true",
+                    help="skip scoring each model on the test split")
+    pe.set_defaults(func=cmd_export)
+
+    ps = sub.add_parser("serve", help="start the HTTP API")
+    ps.add_argument("--artifacts", default="artifacts/serve", help="directory from `export`")
+    ps.add_argument("--host", default="127.0.0.1")
+    ps.add_argument("--port", type=int, default=8000)
+    ps.add_argument("--config", default=None)
+    ps.add_argument("--preload", action="store_true",
+                    help="load every exported non-LLM model at startup")
+    ps.set_defaults(func=cmd_serve)
 
     pm = sub.add_parser("models", help="list available models")
     pm.set_defaults(func=cmd_models)

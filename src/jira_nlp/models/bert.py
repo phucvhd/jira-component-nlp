@@ -16,7 +16,7 @@ from typing import Sequence
 
 import numpy as np
 
-from jira_nlp.models.base import BaseTextClassifier, LabelCodec
+from jira_nlp.models.base import BaseTextClassifier, LabelCodec, softmax
 from jira_nlp.utils import get_logger
 
 log = get_logger("jira_nlp.bert")
@@ -84,7 +84,7 @@ class DistilBertClassifier(BaseTextClassifier):
         self.model.eval()
         return self
 
-    def predict(self, texts: Sequence[str]) -> list[str]:
+    def _logits(self, texts: Sequence[str]) -> np.ndarray:
         import torch
 
         assert self.model is not None and self.codec is not None
@@ -92,13 +92,36 @@ class DistilBertClassifier(BaseTextClassifier):
         device = ("cuda" if torch.cuda.is_available()
                   else "mps" if torch.backends.mps.is_available() else "cpu")
         self.model.to(device)
-        preds: list[int] = []
+        out = []
         bs = 32
         for i in range(0, len(texts), bs):
             batch = list(texts)[i:i + bs]
             enc = self.tokenizer(batch, truncation=True, padding=True,
                                  max_length=self.max_len, return_tensors="pt").to(device)
             with torch.no_grad():
-                logits = self.model(**enc).logits
-            preds.extend(logits.argmax(dim=1).cpu().numpy().tolist())
-        return self.codec.decode(preds)
+                out.append(self.model(**enc).logits.float().cpu().numpy())
+        return np.concatenate(out) if out else np.empty((0, len(self.codec)))
+
+    def predict(self, texts: Sequence[str]) -> list[str]:
+        return self.codec.decode(self._logits(texts).argmax(axis=1))
+
+    def predict_proba(self, texts: Sequence[str]):
+        return list(self.codec.classes), softmax(self._logits(texts))
+
+    # The fine-tuned weights go through save_pretrained, not pickle.
+    def __getstate__(self):
+        state = self.__dict__.copy()
+        state["model"] = state["tokenizer"] = None
+        return state
+
+    def _save_extra(self, directory: Path) -> None:
+        assert self.model is not None
+        self.model.save_pretrained(directory / "hf")
+        self.tokenizer.save_pretrained(directory / "hf")
+
+    def _load_extra(self, directory: Path) -> None:
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+        self.tokenizer = AutoTokenizer.from_pretrained(directory / "hf")
+        self.model = AutoModelForSequenceClassification.from_pretrained(directory / "hf")
+        self.model.eval()

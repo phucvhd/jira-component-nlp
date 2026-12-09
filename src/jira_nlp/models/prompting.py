@@ -18,6 +18,7 @@ project-specific labels from a prompt. Use ``--eval-limit`` to keep runs short.
 from __future__ import annotations
 
 from collections import Counter
+from functools import lru_cache
 from typing import Callable, Sequence
 
 import numpy as np
@@ -106,8 +107,12 @@ def parse_label(output: str, aliases: Sequence[tuple[str, str]], last: bool = Fa
 
 
 # ---- generation backend -----------------------------------------------------
+@lru_cache(maxsize=None)
 def make_hf_generator(model_name: str = "Qwen/Qwen2.5-0.5B-Instruct") -> Callable[..., str]:
-    """Greedy local generation with a Hugging Face causal LM."""
+    """Greedy local generation with a Hugging Face causal LM.
+
+    Cached per model name, so the 4 strategies share one copy of the weights.
+    """
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     tok = AutoTokenizer.from_pretrained(model_name)
@@ -152,6 +157,8 @@ class LLMPromptClassifier(BaseTextClassifier):
         self.examples: list[tuple[str, str]] = []
         self.retriever: TfidfRetriever | None = None
         self.n_unparseable = 0
+        #: Raw generations from the last ``predict`` call, kept for inspection.
+        self.last_outputs: list[str] = []
 
     def _display(self, c: str) -> str:
         return DISPLAY_NAMES.get(c, c)
@@ -176,6 +183,13 @@ class LLMPromptClassifier(BaseTextClassifier):
             self._generate = make_hf_generator(self.model_name)
         return self
 
+    # The generator is a closure over the loaded LLM: drop it from the pickle and
+    # load the model again on the first predict after unpickling.
+    def __getstate__(self):
+        state = self.__dict__.copy()
+        state["_generate"] = None
+        return state
+
     def _prompt(self, text: str) -> str:
         if self.strategy == "zero_shot":
             return zero_shot_prompt(text, self.class_names)
@@ -188,11 +202,14 @@ class LLMPromptClassifier(BaseTextClassifier):
         return rag_prompt(text, docs, self.class_names)
 
     def predict(self, texts: Sequence[str]) -> list[str]:
+        if self._generate is None:
+            self._generate = make_hf_generator(self.model_name)
         cot = self.strategy == "cot"
-        preds, self.n_unparseable = [], 0
+        preds, self.n_unparseable, self.last_outputs = [], 0, []
         for t in texts:
             out = self._generate(self._prompt(t[: self.max_chars]),
                                  max_new_tokens=100 if cot else 15)
+            self.last_outputs.append(out)
             # Short answers: read the first line. CoT: scan everything, take the last mention.
             p = parse_label(out if cot else out.split("\n")[0], self.aliases, last=cot)
             if p is None:

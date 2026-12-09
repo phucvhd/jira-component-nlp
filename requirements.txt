@@ -20,7 +20,12 @@ accelerate==1.16.0
 tensorflow==2.21.0
 keras==3.15.1
 
+# HTTP API (jira-nlp serve)
+fastapi==0.135.2
+uvicorn==0.42.0
+
 # Running the notebooks top to bottom, and the tests
 nbconvert==7.17.1
 ipykernel==7.3.0
 pytest==9.0.2
+httpx==0.28.1
