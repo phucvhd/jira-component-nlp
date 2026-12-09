@@ -1,0 +1,50 @@
+# Default configuration. Every value here overrides the dataclass default in
+# src/jira_nlp/config.py. Pass with:  jira-nlp compare --config configs/default.yaml
+seed: 42
+artifacts_dir: artifacts
+reports_dir: reports
+
+data:
+  clean_path: data/processed/jira_clean.jsonl
+  sample_path: data/sample/jira_sample.jsonl
+  text_field: text
+  label_field: components
+  first_component_only: true
+  top_n_labels: 15
+  max_desc_chars: 1500
+
+split:
+  test_size: 0.2
+  random_state: 42
+  stratify: true
+
+train:
+  # Feedforward (Module Lab 2)
+  ffn_hidden: 256
+  ffn_dropout: 0.3
+  ffn_epochs: 10
+  ffn_batch_size: 128
+  ffn_lr: 0.001
+  # Sequence models (Module Lab 4 / 5)
+  max_len: 120
+  embedding_dim: 32
+  hidden_dim: 32
+  seq_epochs: 5
+  seq_batch_size: 64
+  seq_lr: 0.001
+  # Transformer-from-scratch (Module Lab 5)
+  n_heads: 2
+  ff_dim: 32
+  vocab_size: 10000
+  # DistilBERT (Module Lab 6)
+  bert_model_name: distilbert-base-uncased
+  bert_max_len: 128
+  bert_epochs: 3
+  bert_batch_size: 16
+  bert_lr: 0.00002
+  # Retrieval + LLM prompting (Module Lab 6)
+  retrieval_k: 3
+  llm_model_name: Qwen/Qwen2.5-0.5B-Instruct
+  # GloVe (Module Lab 3)
+  glove_path: glove.6B.100d.txt
+  glove_dim: 100

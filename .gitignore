@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Large data & model artifacts (regenerate with the pipeline; see README)
+data/raw/
+data/processed/jira_issues_*.jsonl
+data/processed/*.csv
+glove.6B*.txt
+glove.6B*.zip
+*.pt
+*.bin
+artifacts/
+hf_cache/
+
+# Keep the committed, model-ready dataset and the small sample:
+!data/processed/jira_clean.jsonl
+!data/sample/

@@ -1,0 +1,14 @@
+# Core (light models: TF-IDF + Logistic Regression, feedforward NN)
+numpy>=1.24
+pandas>=2.0
+scikit-learn>=1.3
+scipy>=1.10
+matplotlib>=3.7
+pyyaml>=6.0
+
+# Deep-learning models (LSTM, Transformer-from-scratch, DistilBERT).
+# Install these to run the full comparison; omit for the light models only.
+torch>=2.0
+transformers>=4.30
+datasets>=2.14
+accelerate>=0.20
