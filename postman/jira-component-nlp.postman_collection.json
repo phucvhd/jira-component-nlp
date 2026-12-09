@@ -1,0 +1,876 @@
+{
+  "info": {
+    "name": "JIRA component classifier",
+    "description": "Demo API for jira-component-nlp. Start the server with `jira-nlp serve` (after `jira-nlp export`). Change the `baseUrl` collection variable if the server runs on another host or port.\n\nBody: `summary` (required), `description` (optional, JIRA markup allowed), `top_k` (1-15, default 3).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Service",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Liveness check and the list of exported models."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List models",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models"
+              ]
+            },
+            "description": "Every model with its lab, endpoint, whether it is exported/loaded, and its accuracy and macro-F1 on the shared test split."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compare all models",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/compare",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "compare"
+              ]
+            },
+            "description": "Every exported model on the same issue. LLM strategies are skipped.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compare all models, with LLMs",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/compare?include_llm=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "include_llm",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Same, plus the 4 LLM strategies (a few seconds each).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lab 1",
+      "item": [
+        {
+          "name": "TF-IDF + logistic regression",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/tfidf_logreg",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "tfidf_logreg"
+              ]
+            },
+            "description": "Sparse word weights into a linear classifier. The project baseline.\n\nReturns 503 if the model was not exported (`jira-nlp export --models tfidf_logreg`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lab 2",
+      "item": [
+        {
+          "name": "Feedforward network on TF-IDF",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/feedforward",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "feedforward"
+              ]
+            },
+            "description": "One 256-unit ReLU layer with dropout on the same TF-IDF features.\n\nReturns 503 if the model was not exported (`jira-nlp export --models feedforward`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lab 3",
+      "item": [
+        {
+          "name": "Averaged GloVe + logistic regression",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/glove_logreg",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "glove_logreg"
+              ]
+            },
+            "description": "Mean of frozen GloVe 6B 100-d word vectors into a linear classifier.\n\nReturns 503 if the model was not exported (`jira-nlp export --models glove_logreg`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lab 4",
+      "item": [
+        {
+          "name": "LSTM, trained from scratch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/lstm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "lstm"
+              ]
+            },
+            "description": "Embedding + 1 LSTM layer read left to right; post-padding as in the lab.\n\nReturns 503 if the model was not exported (`jira-nlp export --models lstm`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lab 5",
+      "item": [
+        {
+          "name": "Transformer encoder, trained from scratch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/transformer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "transformer"
+              ]
+            },
+            "description": "1 self-attention block (2 heads), mean pooling, small dense head.\n\nReturns 503 if the model was not exported (`jira-nlp export --models transformer`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lab 6",
+      "item": [
+        {
+          "name": "DistilBERT, fine-tuned",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/distilbert",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "distilbert"
+              ]
+            },
+            "description": "Pretrained 66M-parameter encoder fine-tuned for 3 epochs.\n\nReturns 503 if the model was not exported (`jira-nlp export --models distilbert`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TF-IDF 3-nearest-neighbour vote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/tfidf_knn",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "tfidf_knn"
+              ]
+            },
+            "description": "Majority label of the 3 most similar training issues (cosine on TF-IDF).\n\nReturns 503 if the model was not exported (`jira-nlp export --models tfidf_knn`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LLM prompting, zero-shot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/llm_zero_shot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "llm_zero_shot"
+              ]
+            },
+            "description": "Qwen2.5-0.5B-Instruct is given the 15 class names and the issue.\n\nReturns 503 if the model was not exported (`jira-nlp export --models llm_zero_shot`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LLM prompting, few-shot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/llm_few_shot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "llm_few_shot"
+              ]
+            },
+            "description": "Qwen2.5-0.5B-Instruct sees 1 labelled training example per class first.\n\nReturns 503 if the model was not exported (`jira-nlp export --models llm_few_shot`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LLM prompting, chain-of-thought",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/llm_cot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "llm_cot"
+              ]
+            },
+            "description": "Qwen2.5-0.5B-Instruct reasons step by step; the last class it names wins.\n\nReturns 503 if the model was not exported (`jira-nlp export --models llm_cot`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieval-augmented generation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict/rag",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict",
+                "rag"
+              ]
+            },
+            "description": "Qwen2.5-0.5B-Instruct sees the 3 most similar training issues and their labels.\n\nReturns 503 if the model was not exported (`jira-nlp export --models rag`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a component', () => pm.expect(body.component).to.be.a('string'));",
+                  "console.log(body.model, '->', body.component, body.top_k || body.raw_output);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Example issues",
+      "item": [
+        {
+          "name": "Kafka consumer issue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/compare",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "compare"
+              ]
+            },
+            "description": "All exported models on this issue.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"KafkaConsumer.poll() blocks forever after a group rebalance\",\n  \"description\": \"After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins. poll() never returns and nothing is logged, while the heartbeat thread keeps running.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spark SQL issue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/compare",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "compare"
+              ]
+            },
+            "description": "All exported models on this issue.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"Wrong result when joining on a decimal column after AQE coalesces partitions\",\n  \"description\": \"A left outer join between two DataFrames returns duplicated rows when adaptive query execution is on. Disabling spark.sql.adaptive.enabled gives the right count.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kubernetes issue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/compare",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "compare"
+              ]
+            },
+            "description": "All exported models on this issue.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"Executor pods are not deleted when the driver pod is evicted\",\n  \"description\": \"Running spark-submit in cluster mode on k8s: after the node is drained, the driver restarts but the old executor pods stay in Running state.\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Build issue (with JIRA markup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/compare",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "compare"
+              ]
+            },
+            "description": "All exported models on this issue.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"summary\": \"Upgrade maven-shade-plugin to fix the build on JDK 21\",\n  \"description\": \"The build fails during packaging:\\n{noformat}\\n[ERROR] Failed to execute goal org.apache.maven.plugins:maven-shade-plugin:3.4.1:shade\\n{noformat}\\nBumping the plugin version fixes it. See [the release notes|https://maven.apache.org/plugins/maven-shade-plugin/].\",\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

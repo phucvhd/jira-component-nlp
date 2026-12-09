@@ -12,7 +12,7 @@ from typing import Sequence
 import numpy as np
 
 from jira_nlp.features.tfidf import build_tfidf
-from jira_nlp.models.base import BaseTextClassifier, LabelCodec
+from jira_nlp.models.base import BaseTextClassifier, LabelCodec, softmax
 from jira_nlp.utils import get_logger
 
 log = get_logger("jira_nlp.feedforward")
@@ -86,7 +86,7 @@ class FeedforwardTfidf(BaseTextClassifier):
             log.info("epoch %d/%d  loss=%.4f", epoch + 1, self.epochs, avg)
         return self
 
-    def predict(self, texts: Sequence[str]) -> list[str]:
+    def _logits(self, texts: Sequence[str]) -> np.ndarray:
         import torch
 
         assert self.net is not None and self.codec is not None
@@ -96,6 +96,11 @@ class FeedforwardTfidf(BaseTextClassifier):
         with torch.no_grad():
             for i in range(0, X.shape[0], 512):
                 xb = torch.tensor(X[i:i + 512].toarray(), dtype=torch.float32)
-                out.append(self.net(xb).argmax(dim=1).cpu().numpy())
-        preds = np.concatenate(out) if out else np.array([], dtype=int)
-        return self.codec.decode(preds)
+                out.append(self.net(xb).cpu().numpy())
+        return np.concatenate(out) if out else np.empty((0, len(self.codec)))
+
+    def predict(self, texts: Sequence[str]) -> list[str]:
+        return self.codec.decode(self._logits(texts).argmax(axis=1))
+
+    def predict_proba(self, texts: Sequence[str]):
+        return list(self.codec.classes), softmax(self._logits(texts))

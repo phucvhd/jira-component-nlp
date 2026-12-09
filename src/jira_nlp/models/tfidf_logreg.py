@@ -31,6 +31,9 @@ class TfidfLogReg(BaseTextClassifier):
     def predict(self, texts: Sequence[str]) -> list[str]:
         return list(self.pipeline.predict(list(texts)))
 
+    def predict_proba(self, texts: Sequence[str]):
+        return list(self.pipeline.classes_), self.pipeline.predict_proba(list(texts))
+
     def top_terms(self, n: int = 10) -> dict[str, list[str]]:
         """Return the highest-weighted terms per class — the model's explanation."""
         vec = self.pipeline.named_steps["tfidf"]

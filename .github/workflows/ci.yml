@@ -17,10 +17,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      # Core dependencies only: the tests stub the LLM and never need torch.
-      - run: pip install -e ".[dev]"
+      # Core + API dependencies: the tests stub the LLM and never need torch.
+      - run: pip install -e ".[dev,serve]"
       - run: pytest
       - name: Smoke-test the CLI on the committed sample
         run: |
           jira-nlp models
           jira-nlp compare --models tfidf_logreg tfidf_knn --sample
+          jira-nlp export --models tfidf_logreg --sample --out /tmp/serve

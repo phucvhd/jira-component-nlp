@@ -34,3 +34,17 @@ def test_seeded_runs_are_identical():
     b = TransformerModel(max_len=8, vocab_size=50, epochs=1, batch_size=4, seed=7).fit(X, Y)
     for pa, pb in zip(a.net.parameters(), b.net.parameters()):
         assert torch.equal(pa, pb)
+
+
+@pytest.mark.parametrize("model", [
+    LSTMModel(max_len=8, epochs=1, batch_size=4),
+    TransformerModel(max_len=8, vocab_size=50, epochs=1, batch_size=4),
+])
+def test_sequence_models_save_load_roundtrip(model, tmp_path):
+    from jira_nlp.models.base import load_model
+
+    model.fit(X, Y)
+    loaded = load_model(model.save(tmp_path / model.name))
+    assert loaded.predict(X) == model.predict(X)
+    classes, scores = loaded.predict_proba(X)
+    assert classes == ["SQL", "streams"] and scores.shape == (len(X), 2)

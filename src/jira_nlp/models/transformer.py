@@ -30,7 +30,7 @@ from typing import Sequence
 import numpy as np
 
 from jira_nlp.features.sequence import SequenceEncoder
-from jira_nlp.models.base import BaseTextClassifier, LabelCodec
+from jira_nlp.models.base import BaseTextClassifier, LabelCodec, softmax
 from jira_nlp.utils import get_logger
 
 log = get_logger("jira_nlp.transformer")
@@ -145,14 +145,39 @@ class TransformerModel(BaseTextClassifier):
             log.info("epoch %d/%d  loss=%.4f", epoch + 1, self.epochs, total / len(ds))
         return self
 
-    def predict(self, texts: Sequence[str]) -> list[str]:
+    def _logits(self, texts: Sequence[str]) -> np.ndarray:
         import torch
 
         assert self.net is not None and self.codec is not None
         X = torch.tensor(self.encoder.transform(list(texts)))
         self.net.eval()
-        preds = []
+        out = []
         with torch.no_grad():
             for i in range(0, len(X), 512):
-                preds.append(self.net(X[i:i + 512]).argmax(dim=1).cpu().numpy())
-        return self.codec.decode(np.concatenate(preds) if preds else [])
+                out.append(self.net(X[i:i + 512]).cpu().numpy())
+        return np.concatenate(out) if out else np.empty((0, len(self.codec)))
+
+    def predict(self, texts: Sequence[str]) -> list[str]:
+        return self.codec.decode(self._logits(texts).argmax(axis=1))
+
+    def predict_proba(self, texts: Sequence[str]):
+        return list(self.codec.classes), softmax(self._logits(texts))
+
+    # The module class is defined inside _make_module, so it cannot be pickled:
+    # store its weights and rebuild it on load.
+    def __getstate__(self):
+        state = self.__dict__.copy()
+        if self.net is not None:
+            state["net"] = None
+            state["_net_state"] = {k: v.cpu() for k, v in self.net.state_dict().items()}
+        return state
+
+    def __setstate__(self, state):
+        weights = state.pop("_net_state", None)
+        self.__dict__.update(state)
+        if weights is not None:
+            self.net = _make_module(self.encoder.vocab_size, self.embed_dim, self.n_heads,
+                                    self.ff_dim, self.head_hidden, len(self.codec),
+                                    self.dropout)
+            self.net.load_state_dict(weights)
+            self.net.eval()

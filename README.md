@@ -57,7 +57,7 @@ git clone https://github.com/phucvhd/jira-component-nlp.git
 cd jira-component-nlp
 python3.12 -m venv .venv && source .venv/bin/activate
 make setup          # pip install -r requirements.txt, then this package
-make test           # 27 tests, no GPU or model download needed
+make test           # 37 tests, no GPU or model download needed
 ```
 
 **2. GloVe vectors** (only the GloVe model and notebook 01 need them)
@@ -138,11 +138,14 @@ src/jira_nlp/
 │   ├── glove.py         averaged pretrained GloVe vectors
 │   └── sequence.py      train-only vocabulary + padded index sequences
 ├── models/
-│   ├── base.py          BaseTextClassifier: fit(texts, labels) / predict(texts)
+│   ├── base.py          BaseTextClassifier: fit / predict / predict_proba / save, load_model
 │   ├── registry.py      name → model builder
 │   └── ...              one module per technique (table above)
-└── evaluation/
-    └── metrics.py       accuracy, macro/weighted F1, per-class report, plots
+├── evaluation/
+│   └── metrics.py       accuracy, macro/weighted F1, per-class report, plots
+└── serve/
+    ├── export.py        train on the shared split, save model + meta.json
+    └── app.py           FastAPI app: one POST /predict/<model> per model
 ```
 
 Design choices:
@@ -164,6 +167,64 @@ jira-nlp compare --models llm --eval-limit 100    # LLM strategies on a seeded 1
 ```
 
 Groups for `--models`: `light` (`tfidf_logreg`, `feedforward`, `tfidf_knn`), `llm` (the four LLM strategies), `all` (every model except the LLM strategies). Pass `--config my.yaml` to override any value in [`configs/default.yaml`](configs/default.yaml). To add a model, subclass `BaseTextClassifier` and register a builder in [`models/registry.py`](src/jira_nlp/models/registry.py).
+
+## HTTP API (demo)
+
+Each technique has its own endpoint. Train and save the models once, then start the server:
+
+```bash
+pip install -e ".[serve]"                              # FastAPI + uvicorn (already in requirements.txt)
+jira-nlp export --models all llm                       # every model; DistilBERT alone is ~20 min on MPS
+jira-nlp serve                                         # http://127.0.0.1:8000/docs
+```
+
+Or, from a source checkout with no install, start it with every model loaded and warmed up (about 25 s, 1.7 GB RAM with the LLM strategies):
+
+```bash
+python main.py                    # all 11 models on http://127.0.0.1:8000/docs
+python main.py --no-llm           # skip the 4 LLM strategies
+python main.py --export-missing   # train and save any model that is not exported yet first
+```
+
+`jira-nlp export --models light lstm transformer` is enough for a quick demo (about 3 minutes on a laptop CPU). Models are saved under `artifacts/serve/<model>/` (git-ignored) together with `meta.json`, which records the training data and the model's accuracy and macro-F1 on the shared test split. Training uses the same split, seed and settings as `jira-nlp compare`, so the served models are the ones in the results table. A model that has not been exported answers `503` with the command that exports it.
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/predict/<model>` | One model. `<model>` is any name from `jira-nlp models`: `tfidf_logreg`, `feedforward`, `glove_logreg`, `lstm`, `transformer`, `distilbert`, `tfidf_knn`, `llm_zero_shot`, `llm_few_shot`, `llm_cot`, `rag` |
+| `POST` | `/compare` | Every exported model on the same issue (`?include_llm=true` adds the LLM strategies) |
+| `GET` | `/models` | Which models are exported and loaded, with their test scores |
+| `GET` | `/health` | Liveness check |
+| `GET` | `/docs` | Swagger UI to try every endpoint from the browser |
+
+**Postman:** import [`postman/jira-component-nlp.postman_collection.json`](postman/jira-component-nlp.postman_collection.json) (File → Import). It has one request per endpoint, grouped by lab, plus `/compare` on 4 example issues. Set the `baseUrl` collection variable if the server is not on `http://localhost:8000`. `python postman/make_collection.py` regenerates it from the model list.
+
+The body is the issue as the reporter wrote it. JIRA markup is allowed: the server cleans it with the same function as the training data, and returns the cleaned text so you can see what the model read.
+
+```bash
+curl -s -X POST localhost:8000/predict/lstm -H 'Content-Type: application/json' -d '{
+  "summary": "KafkaConsumer.poll() blocks forever after a group rebalance",
+  "description": "After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins.",
+  "top_k": 3
+}'
+```
+
+```json
+{
+  "model": "lstm",
+  "lab": 4,
+  "component": "clients",
+  "top_k": [
+    {"component": "clients", "score": 0.4697},
+    {"component": "streams", "score": 0.4181},
+    {"component": "consumer", "score": 0.0528}
+  ],
+  "raw_output": null,
+  "latency_ms": 8.0,
+  "input_text": "KafkaConsumer.poll() blocks forever after a group rebalance. After upgrading the client to 3.7, consumers in a group stop fetching records when a new member joins."
+}
+```
+
+`top_k` holds softmax scores for the neural models, class probabilities for logistic regression and the neighbours' vote share for `tfidf_knn`. The LLM strategies return only a label, plus the generated text in `raw_output`; their first request loads Qwen2.5-0.5B and takes a few seconds. Exported models are pickles, so only load directories you exported yourself.
 
 ## Rebuilding the dataset
 
