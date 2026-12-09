@@ -60,7 +60,7 @@ def cmd_train(args) -> int:
     cfg = _load_cfg(args)
     table = compare([args.model], cfg, use_sample=args.sample,
                     reports_dir=args.reports if args.save else None,
-                    eval_limit=args.eval_limit)
+                    eval_limit=args.eval_limit, seeds=args.seeds)
     print(table.to_string(index=False))
     return 0
 
@@ -82,7 +82,7 @@ def cmd_compare(args) -> int:
                     "consider --eval-limit 100.", llm)
     table = compare(names, cfg, use_sample=args.sample,
                     reports_dir=args.reports if args.save else None,
-                    eval_limit=args.eval_limit)
+                    eval_limit=args.eval_limit, seeds=args.seeds)
     print(table.to_string(index=False))
     return 0
 
@@ -127,6 +127,8 @@ def build_parser() -> argparse.ArgumentParser:
     pt.add_argument("--reports", default="reports")
     pt.add_argument("--eval-limit", type=int, default=None,
                     help="evaluate on a seeded random subset of N test rows")
+    pt.add_argument("--seeds", type=int, nargs="+", default=None,
+                    help="repeat a stochastic model once per seed; report mean and SD")
     pt.set_defaults(func=cmd_train)
 
     pcmp = sub.add_parser("compare", help="compare several models on the shared split")
@@ -138,6 +140,9 @@ def build_parser() -> argparse.ArgumentParser:
     pcmp.add_argument("--reports", default="reports")
     pcmp.add_argument("--eval-limit", type=int, default=None,
                       help="evaluate on a seeded random subset of N test rows")
+    pcmp.add_argument("--seeds", type=int, nargs="+", default=None,
+                      help="repeat stochastic models once per seed; report mean and SD "
+                           "(deterministic models and DistilBERT run once)")
     pcmp.set_defaults(func=cmd_compare)
 
     pm = sub.add_parser("models", help="list available models")

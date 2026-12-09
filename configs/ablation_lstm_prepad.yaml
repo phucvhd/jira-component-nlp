@@ -1,0 +1,4 @@
+# Ablation: LSTM with padding before the text (report, Analysis section).
+# Run: make ablation-lstm
+train:
+  lstm_padding: pre

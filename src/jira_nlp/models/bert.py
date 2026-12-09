@@ -5,8 +5,9 @@ the task. Unlike the from-scratch transformer, DistilBERT already knows a great
 deal of language from pretraining, so a few epochs on the task data is enough to
 beat every earlier model — this is the strongest approach in the project.
 
-Fine-tuning is compute-heavy: on CPU it is slow, so the default epoch/batch
-settings are modest. Prefer a GPU (``device`` is auto-detected) when available.
+Settings follow the lab: max_length 128, lr 2e-5, weight decay 0.01, batch 16,
+3 epochs. Fine-tuning is compute-heavy. The lab took 21 minutes on an Apple-silicon
+GPU (MPS); on a CPU it takes hours. The device (CUDA, MPS or CPU) is auto-detected.
 """
 from __future__ import annotations
 
@@ -26,13 +27,15 @@ class DistilBertClassifier(BaseTextClassifier):
     requires_torch = True
 
     def __init__(self, model_name: str = "distilbert-base-uncased", max_len: int = 128,
-                 epochs: int = 3, batch_size: int = 16, lr: float = 2e-5, seed: int = 42,
+                 epochs: int = 3, batch_size: int = 16, lr: float = 2e-5,
+                 weight_decay: float = 0.01, seed: int = 42,
                  output_dir: str | Path = "artifacts/distilbert"):
         self.model_name = model_name
         self.max_len = max_len
         self.epochs = epochs
         self.batch_size = batch_size
         self.lr = lr
+        self.weight_decay = weight_decay
         self.seed = seed
         self.output_dir = str(output_dir)
         self.codec: LabelCodec | None = None
@@ -70,6 +73,7 @@ class DistilBertClassifier(BaseTextClassifier):
             num_train_epochs=self.epochs,
             per_device_train_batch_size=self.batch_size,
             learning_rate=self.lr,
+            weight_decay=self.weight_decay,
             seed=self.seed,
             logging_steps=100,
             save_strategy="no",
@@ -84,7 +88,9 @@ class DistilBertClassifier(BaseTextClassifier):
         import torch
 
         assert self.model is not None and self.codec is not None
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        # Trainer already trained on the best device; predict on the same one.
+        device = ("cuda" if torch.cuda.is_available()
+                  else "mps" if torch.backends.mps.is_available() else "cpu")
         self.model.to(device)
         preds: list[int] = []
         bs = 32

@@ -31,6 +31,12 @@ deep = [
 dev = [
     "pytest>=7.0",
 ]
+# Running the lab notebooks (Lab 5's original is Keras/TensorFlow).
+notebooks = [
+    "tensorflow>=2.15",
+    "nbconvert>=7.0",
+    "ipykernel>=6.0",
+]
 
 [project.scripts]
 jira-nlp = "jira_nlp.cli:main"

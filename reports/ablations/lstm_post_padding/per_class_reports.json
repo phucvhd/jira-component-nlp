@@ -1,0 +1,107 @@
+{
+  "lstm": {
+    "Build": {
+      "precision": 0.6426512968299711,
+      "recall": 0.5837696335078534,
+      "f1-score": 0.6117969821673526,
+      "support": 382.0
+    },
+    "Connect": {
+      "precision": 0.41338582677165353,
+      "recall": 0.5172413793103449,
+      "f1-score": 0.45951859956236324,
+      "support": 609.0
+    },
+    "Documentation": {
+      "precision": 0.17857142857142858,
+      "recall": 0.04716981132075472,
+      "f1-score": 0.07462686567164178,
+      "support": 212.0
+    },
+    "Kubernetes": {
+      "precision": 0.3584905660377358,
+      "recall": 0.38513513513513514,
+      "f1-score": 0.3713355048859935,
+      "support": 296.0
+    },
+    "Pandas API on Spark": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 113.0
+    },
+    "Project Infra": {
+      "precision": 0.30685920577617326,
+      "recall": 0.4146341463414634,
+      "f1-score": 0.35269709543568467,
+      "support": 205.0
+    },
+    "PySpark": {
+      "precision": 0.5130434782608696,
+      "recall": 0.6254416961130742,
+      "f1-score": 0.5636942675159236,
+      "support": 566.0
+    },
+    "SQL": {
+      "precision": 0.7075551782682513,
+      "recall": 0.8256562654779593,
+      "f1-score": 0.7620571428571429,
+      "support": 2019.0
+    },
+    "Spark Core": {
+      "precision": 0.3333333333333333,
+      "recall": 0.3158660844250364,
+      "f1-score": 0.3243647234678625,
+      "support": 687.0
+    },
+    "Structured Streaming": {
+      "precision": 0.6592592592592592,
+      "recall": 0.41013824884792627,
+      "f1-score": 0.5056818181818182,
+      "support": 217.0
+    },
+    "Tests": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 88.0
+    },
+    "build": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 136.0
+    },
+    "clients": {
+      "precision": 0.42780748663101603,
+      "recall": 0.3755868544600939,
+      "f1-score": 0.4,
+      "support": 213.0
+    },
+    "consumer": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 31.0
+    },
+    "streams": {
+      "precision": 0.5403508771929825,
+      "recall": 0.5310344827586206,
+      "f1-score": 0.5356521739130434,
+      "support": 290.0
+    },
+    "accuracy": 0.5455145118733509,
+    "macro avg": {
+      "precision": 0.3387538624621783,
+      "recall": 0.3354449158465508,
+      "f1-score": 0.33076167824392183,
+      "support": 6064.0
+    },
+    "weighted avg": {
+      "precision": 0.5018043821567112,
+      "recall": 0.5455145118733509,
+      "f1-score": 0.5181971241259248,
+      "support": 6064.0
+    }
+  }
+}

@@ -25,23 +25,33 @@ train:
   ffn_epochs: 10
   ffn_batch_size: 128
   ffn_lr: 0.001
-  # Sequence models (Module Lab 4 / 5)
-  max_len: 120
-  embedding_dim: 32
-  hidden_dim: 32
-  seq_epochs: 5
-  seq_batch_size: 64
-  seq_lr: 0.001
-  # Transformer-from-scratch (Module Lab 5)
-  n_heads: 2
-  ff_dim: 32
-  vocab_size: 10000
+  # LSTM (Module Lab 4). lstm_max_vocab: null = every training token
+  lstm_max_len: 120
+  lstm_max_vocab: null
+  lstm_embedding_dim: 32
+  lstm_hidden_dim: 32
+  lstm_epochs: 8
+  lstm_batch_size: 64
+  lstm_lr: 0.002
+  lstm_padding: post   # lab choice; "pre" = padding before the text (report ablation)
+  # Transformer from scratch (Module Lab 5)
+  tf_max_len: 100
+  tf_vocab_size: 10000
+  tf_embed_dim: 32
+  tf_heads: 2
+  tf_ff_dim: 32
+  tf_head_hidden: 20
+  tf_dropout: 0.1
+  tf_epochs: 5
+  tf_batch_size: 32
+  tf_lr: 0.001
   # DistilBERT (Module Lab 6)
   bert_model_name: distilbert-base-uncased
   bert_max_len: 128
   bert_epochs: 3
   bert_batch_size: 16
   bert_lr: 0.00002
+  bert_weight_decay: 0.01
   # Retrieval + LLM prompting (Module Lab 6)
   retrieval_k: 3
   llm_model_name: Qwen/Qwen2.5-0.5B-Instruct

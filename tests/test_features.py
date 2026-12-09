@@ -25,3 +25,16 @@ def test_vocab_built_from_train_only():
     enc.fit(["train only tokens"])
     # a test-only token must map to UNK, never get a fresh id
     assert enc.transform(["unseen"])[0][0] == UNK
+
+
+def test_pre_padding_puts_pads_first():
+    enc = SequenceEncoder(max_len=4, padding="pre").fit(["known words"])
+    out = enc.transform(["known words"])[0]
+    assert list(out[:2]) == [PAD, PAD] and PAD not in out[2:]
+
+
+def test_keras_tokenizer_deletes_punctuation():
+    from jira_nlp.features.sequence import tokenize, tokenize_keras
+
+    assert tokenize_keras("Fix Spark-SQL join, now!") == ["fix", "sparksql", "join", "now"]
+    assert tokenize("Fix Spark-SQL join, now!") == ["fix", "spark", "sql", "join", "now"]

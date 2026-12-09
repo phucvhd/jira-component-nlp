@@ -101,29 +101,37 @@ def plot_confusion(result: ClassificationResult, out_path: str | Path,
     return out_path
 
 
-def plot_comparison(results: Sequence[ClassificationResult], out_path: str | Path) -> Path:
-    """Save a grouped bar chart of accuracy vs macro-F1 across models."""
+def plot_comparison(table, out_path: str | Path) -> Path:
+    """Save a grouped bar chart of accuracy vs macro-F1, one pair of bars per model.
+
+    ``table`` is the summary from ``pipeline.summarize_runs``: means, with
+    ``Accuracy SD`` / ``Macro-F1 SD`` drawn as error bars where a model ran with
+    several seeds.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    names = [r.model for r in results]
-    acc = [r.accuracy for r in results]
-    f1 = [r.macro_f1 for r in results]
+    names = list(table["Model"])
+    acc, f1 = list(table["Accuracy"]), list(table["Macro-F1"])
+    # NaN SD (a model run once) draws no error bar at all, rather than a zero-height cap.
+    sd = lambda col: np.asarray(table[col] if col in table else [np.nan] * len(names), float)
+    acc_sd, f1_sd = sd("Accuracy SD"), sd("Macro-F1 SD")
     x = np.arange(len(names))
     w = 0.38
 
     fig, ax = plt.subplots(figsize=(max(8, 1.6 * len(names)), 5))
-    ax.bar(x - w / 2, acc, w, label="Accuracy")
-    ax.bar(x + w / 2, f1, w, label="Macro-F1")
+    ax.bar(x - w / 2, acc, w, yerr=acc_sd, capsize=3, label="Accuracy")
+    ax.bar(x + w / 2, f1, w, yerr=f1_sd, capsize=3, label="Macro-F1")
     ax.set_xticks(x)
     ax.set_xticklabels(names, rotation=20, ha="right", fontsize=9)
     ax.set_ylim(0, 1)
     ax.set_ylabel("Score")
-    ax.set_title("Model comparison on the shared test split")
-    for xi, (a, f) in enumerate(zip(acc, f1)):
-        ax.text(xi - w / 2, a + 0.01, f"{a:.2f}", ha="center", fontsize=7)
-        ax.text(xi + w / 2, f + 0.01, f"{f:.2f}", ha="center", fontsize=7)
+    ax.set_title("Model comparison on the shared test split (error bars: SD over seeds)")
+    top = lambda v, e: v + (0 if np.isnan(e) else e) + 0.01   # label above the error bar
+    for xi in range(len(names)):
+        ax.text(xi - w / 2, top(acc[xi], acc_sd[xi]), f"{acc[xi]:.2f}", ha="center", fontsize=7)
+        ax.text(xi + w / 2, top(f1[xi], f1_sd[xi]), f"{f1[xi]:.2f}", ha="center", fontsize=7)
     ax.legend()
     fig.tight_layout()
     out_path = Path(out_path)

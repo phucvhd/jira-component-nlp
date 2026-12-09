@@ -55,18 +55,28 @@ class TrainConfig:
     ffn_batch_size: int = 128
     ffn_lr: float = 1e-3
 
-    # Sequence models (Module Lab 4 / 5)
-    max_len: int = 120
-    embedding_dim: int = 32
-    hidden_dim: int = 32
-    seq_epochs: int = 5
-    seq_batch_size: int = 64
-    seq_lr: float = 1e-3
+    # LSTM (Module Lab 4). max_len 120 covers ~90% of documents; the vocabulary
+    # is every training token, uncapped (None), as in the lab.
+    lstm_max_len: int = 120
+    lstm_max_vocab: int | None = None
+    lstm_embedding_dim: int = 32
+    lstm_hidden_dim: int = 32
+    lstm_epochs: int = 8
+    lstm_batch_size: int = 64
+    lstm_lr: float = 2e-3
+    lstm_padding: str = "post"   # the lab's choice; "pre" is the ablation in the report
 
-    # Transformer-from-scratch (Module Lab 5)
-    n_heads: int = 2
-    ff_dim: int = 32
-    vocab_size: int = 10000
+    # Transformer from scratch (Module Lab 5): the lecture's reference sizes.
+    tf_max_len: int = 100
+    tf_vocab_size: int = 10000
+    tf_embed_dim: int = 32
+    tf_heads: int = 2
+    tf_ff_dim: int = 32
+    tf_head_hidden: int = 20
+    tf_dropout: float = 0.1
+    tf_epochs: int = 5
+    tf_batch_size: int = 32
+    tf_lr: float = 1e-3
 
     # DistilBERT fine-tuning (Module Lab 6)
     bert_model_name: str = "distilbert-base-uncased"
@@ -74,6 +84,7 @@ class TrainConfig:
     bert_epochs: int = 3
     bert_batch_size: int = 16
     bert_lr: float = 2e-5
+    bert_weight_decay: float = 0.01
 
     # Retrieval and LLM prompting (Module Lab 6)
     retrieval_k: int = 3

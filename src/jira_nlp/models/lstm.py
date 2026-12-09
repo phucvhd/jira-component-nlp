@@ -5,6 +5,15 @@ an embedding layer maps them to vectors, an LSTM reads them step by step, and th
 final hidden state is classified. On this dataset it underperforms TF-IDF — the
 labels hinge on a few keywords that a bag-of-words separates cleanly, and there
 is not enough data for the recurrent model to learn a better representation.
+
+Settings follow the lab: an uncapped training vocabulary, 32-d embeddings, a 32-d
+LSTM, Adam at lr 2e-3, batch 64, 8 epochs. Unlike the lab notebook, the weights
+are seeded before the model is built, so a rerun gives the same numbers.
+
+``padding`` matters more than any hyperparameter. With the lab's post-padding the
+median document (~22 tokens) is followed by ~100 PAD steps before the final hidden
+state is read, so the signal must survive a long run of padding. ``"pre"`` puts the
+padding first, so the final state comes right after the last real token.
 """
 from __future__ import annotations
 
@@ -42,9 +51,9 @@ class LSTMModel(BaseTextClassifier):
     requires_torch = True
 
     def __init__(self, max_len: int = 120, embedding_dim: int = 32, hidden_dim: int = 32,
-                 epochs: int = 5, batch_size: int = 64, lr: float = 1e-3,
-                 max_vocab: int | None = 20000, seed: int = 42):
-        self.encoder = SequenceEncoder(max_len=max_len, max_vocab=max_vocab)
+                 epochs: int = 8, batch_size: int = 64, lr: float = 2e-3,
+                 max_vocab: int | None = None, padding: str = "post", seed: int = 42):
+        self.encoder = SequenceEncoder(max_len=max_len, max_vocab=max_vocab, padding=padding)
         self.embedding_dim = embedding_dim
         self.hidden_dim = hidden_dim
         self.epochs = epochs
