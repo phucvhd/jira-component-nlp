@@ -7,6 +7,7 @@ the ``BaseTextClassifier`` interface.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Sequence
@@ -22,7 +23,7 @@ from jira_nlp.evaluation.metrics import (
     plot_comparison,
     plot_confusion,
 )
-from jira_nlp.models.registry import build_model
+from jira_nlp.models.registry import build_model, seeds_for
 from jira_nlp.utils import get_logger, set_seed, timer
 
 log = get_logger("jira_nlp.pipeline")
@@ -61,39 +62,72 @@ def run_model(name: str, split: DataSplit, cfg: Config) -> ClassificationResult:
     return result
 
 
+METRICS = ["Accuracy", "Macro-F1", "Weighted-F1", "Macro-Precision", "Macro-Recall"]
+
+
+def summarize_runs(runs: pd.DataFrame) -> pd.DataFrame:
+    """One row per model: the mean of each metric over its seeds, plus SDs and the seed count.
+
+    The SD is the sample standard deviation (ddof=1). It is empty for models run once.
+    """
+    g = runs.groupby("Model", sort=False)
+    table = g[METRICS].mean()
+    table["Accuracy SD"] = g["Accuracy"].std(ddof=1)
+    table["Macro-F1 SD"] = g["Macro-F1"].std(ddof=1)
+    table["Seeds"] = g.size()
+    table = table.reset_index().sort_values("Macro-F1", ascending=False)
+    return table.round(4).reset_index(drop=True)
+
+
 def compare(
     names: Sequence[str],
     cfg: Config,
     use_sample: bool = False,
     reports_dir: str | Path | None = None,
     eval_limit: int | None = None,
+    seeds: Sequence[int] | None = None,
 ) -> pd.DataFrame:
     """Train and evaluate several models on the one shared split; return a table.
 
-    With ``reports_dir`` set, writes ``results.csv``, per-class reports, a
-    comparison chart and one confusion matrix per model, so each run leaves
-    reproducible artifacts that can be committed.
+    ``seeds`` repeats each stochastic model once per seed, and the table reports the
+    mean and SD. The split never changes with the seed: only weight initialisation,
+    dropout and batch order do. Deterministic models and DistilBERT run once, with
+    the first seed (see ``registry.seeds_for``).
+
+    With ``reports_dir`` set, writes ``results.csv`` (one row per model),
+    ``results_by_seed.csv`` (one row per run), per-class reports, a comparison
+    chart and one confusion matrix per model. Per-class reports and confusion
+    matrices use each model's first-seed run.
     """
+    seeds = list(seeds) if seeds else [cfg.seed]
     split = limit_test_set(load_split(cfg, use_sample=use_sample), eval_limit,
                            seed=cfg.split.random_state)
     log.info("Shared split: %s", split.summary())
 
-    results: list[ClassificationResult] = []
+    results: list[ClassificationResult] = []   # first-seed run per model
+    rows: list[dict] = []                      # every run
     for name in names:
-        try:
-            results.append(run_model(name, split, cfg))
-        except Exception as exc:  # one model failing should not sink the run
-            log.error("Model '%s' failed: %s", name, exc)
+        for i, seed in enumerate(seeds_for(name, seeds)):
+            try:
+                r = run_model(name, split, dataclasses.replace(cfg, seed=seed))
+            except Exception as exc:  # one model failing should not sink the run
+                log.error("Model '%s' (seed %d) failed: %s", name, seed, exc)
+                continue
+            rows.append({**r.as_row(), "Seed": seed})
+            if i == 0:
+                results.append(r)
 
-    table = pd.DataFrame([r.as_row() for r in results])
-    if not table.empty:
-        table = table.sort_values("Macro-F1", ascending=False).reset_index(drop=True)
+    if not rows:
+        return pd.DataFrame()
+    runs = pd.DataFrame(rows)
+    table = summarize_runs(runs)
 
-    if reports_dir is not None and results:
+    if reports_dir is not None:
         reports_dir = Path(reports_dir)
         reports_dir.mkdir(parents=True, exist_ok=True)
         table.to_csv(reports_dir / "results.csv", index=False)
-        plot_comparison(results, reports_dir / "figures" / "model_comparison.png")
+        runs.to_csv(reports_dir / "results_by_seed.csv", index=False)
+        plot_comparison(table, reports_dir / "figures" / "model_comparison.png")
         for r in results:
             plot_confusion(r, reports_dir / "figures" / f"confusion_{r.model}.png")
         # Persist the raw per-class reports for auditability.

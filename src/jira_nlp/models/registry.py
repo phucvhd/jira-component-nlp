@@ -42,8 +42,10 @@ def _lstm(cfg: Config) -> BaseTextClassifier:
 
     t = cfg.train
     return LSTMModel(
-        max_len=t.max_len, embedding_dim=t.embedding_dim, hidden_dim=t.hidden_dim,
-        epochs=t.seq_epochs, batch_size=t.seq_batch_size, lr=t.seq_lr, seed=cfg.seed,
+        max_len=t.lstm_max_len, max_vocab=t.lstm_max_vocab,
+        embedding_dim=t.lstm_embedding_dim, hidden_dim=t.lstm_hidden_dim,
+        epochs=t.lstm_epochs, batch_size=t.lstm_batch_size, lr=t.lstm_lr,
+        padding=t.lstm_padding, seed=cfg.seed,
     )
 
 
@@ -52,9 +54,10 @@ def _transformer(cfg: Config) -> BaseTextClassifier:
 
     t = cfg.train
     return TransformerModel(
-        max_len=100, vocab_size=t.vocab_size, embed_dim=t.embedding_dim,
-        n_heads=t.n_heads, ff_dim=t.ff_dim, epochs=t.seq_epochs,
-        batch_size=t.seq_batch_size, lr=t.seq_lr, seed=cfg.seed,
+        max_len=t.tf_max_len, vocab_size=t.tf_vocab_size, embed_dim=t.tf_embed_dim,
+        n_heads=t.tf_heads, ff_dim=t.tf_ff_dim, head_hidden=t.tf_head_hidden,
+        dropout=t.tf_dropout, epochs=t.tf_epochs, batch_size=t.tf_batch_size,
+        lr=t.tf_lr, seed=cfg.seed,
     )
 
 
@@ -64,7 +67,8 @@ def _distilbert(cfg: Config) -> BaseTextClassifier:
     t = cfg.train
     return DistilBertClassifier(
         model_name=t.bert_model_name, max_len=t.bert_max_len, epochs=t.bert_epochs,
-        batch_size=t.bert_batch_size, lr=t.bert_lr, seed=cfg.seed,
+        batch_size=t.bert_batch_size, lr=t.bert_lr, weight_decay=t.bert_weight_decay,
+        seed=cfg.seed,
         output_dir=cfg.resolve(cfg.artifacts_dir) / "distilbert",
     )
 
@@ -105,6 +109,16 @@ LIGHT_MODELS = ["tfidf_logreg", "feedforward", "tfidf_knn"]
 # Generative-LLM strategies: run them with --eval-limit (each test row is one generate() call).
 LLM_MODELS = ["llm_zero_shot", "llm_few_shot", "llm_cot", "rag"]
 ALL_MODELS = list(REGISTRY)
+
+# Seeds change nothing for these: one run gives the exact result.
+DETERMINISTIC_MODELS = ["tfidf_logreg", "tfidf_knn", "glove_logreg", *LLM_MODELS]
+# Too expensive to repeat per seed: DistilBERT is ~21 min per run on a laptop GPU.
+SINGLE_SEED_MODELS = ["distilbert"]
+
+
+def seeds_for(name: str, seeds: list[int]) -> list[int]:
+    """The seeds a model is actually trained with, out of the requested ``seeds``."""
+    return seeds[:1] if name in DETERMINISTIC_MODELS or name in SINGLE_SEED_MODELS else seeds
 
 
 def build_model(name: str, cfg: Config) -> BaseTextClassifier:

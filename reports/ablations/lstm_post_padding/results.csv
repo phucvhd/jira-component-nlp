@@ -1,0 +1,2 @@
+Model,Accuracy,Macro-F1,Weighted-F1,Macro-Precision,Macro-Recall,Accuracy SD,Macro-F1 SD,Seeds
+lstm,0.4784,0.2254,0.4167,0.2381,0.2497,0.0772,0.1043,5
