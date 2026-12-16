@@ -8,6 +8,7 @@ train     Train and evaluate a single model on the shared split.
 compare   Train several models and write a comparison table + chart.
 export    Train models on the shared split and save them for the API.
 serve     Start the HTTP API (one POST /predict/<model> endpoint per model).
+subgroup  Subgroup gaps and the project mask for exported models (Lab 7).
 models    List the available models.
 """
 from __future__ import annotations
@@ -125,6 +126,17 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_subgroup(args) -> int:
+    from jira_nlp.evaluation.subgroup import run_subgroup_check
+
+    table = run_subgroup_check(args.models, _load_cfg(args), args.artifacts,
+                               out_dir=args.reports)
+    cols = ["Model", "Variant", "Accuracy", "Macro-F1", "Gap project",
+            "Cross-project other", "Gap length"]
+    print(table[cols].round(3).to_string(index=False))
+    return 0
+
+
 def cmd_models(args) -> int:
     print("Available models:")
     for name in ALL_MODELS:
@@ -201,6 +213,17 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--preload", action="store_true",
                     help="load every exported non-LLM model at startup")
     ps.set_defaults(func=cmd_serve)
+
+    pg = sub.add_parser("subgroup", help="subgroup gaps and project mask (Lab 7)")
+    pg.add_argument("--models", nargs="+",
+                    default=["tfidf_logreg", "feedforward", "glove_logreg",
+                             "lstm", "transformer", "distilbert"],
+                    help="exported models with class scores (tfidf_knn is left out: "
+                         "argmax over its 3 votes breaks ties differently from predict)")
+    pg.add_argument("--artifacts", default="artifacts/serve", help="directory from `export`")
+    pg.add_argument("--reports", default="reports/subgroup")
+    pg.add_argument("--config", default=None)
+    pg.set_defaults(func=cmd_subgroup)
 
     pm = sub.add_parser("models", help="list available models")
     pm.set_defaults(func=cmd_models)

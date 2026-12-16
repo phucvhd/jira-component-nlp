@@ -59,6 +59,52 @@ The labs padded sequences *after* the text, and the LSTM classifies from its fin
 
 Every pre-padded seed beats the best post-padded seed. Outputs are in [`ablations/`](ablations).
 
+### Subgroup check and project mask (Lab 7)
+
+Lab 7 asks for Gap = accuracy(A) − accuracy(B) on a subgroup split of the test set. The data have an explicit source field, `project`, so the main split is **A = SPARK** (5,394 test issues) against **B = KAFKA, HADOOP and ZOOKEEPER** (670: 564 / 95 / 11). A proxy split by length is reported too: A = issues of at most 25 word tokens (the test median, 3,081 issues), B = longer issues (2,983). Intervals are 95% bootstrap intervals over 1,000 resamples.
+
+The check also counts **cross-project errors**: a predicted component that does not exist in the issue's project (a Kafka issue predicted as Spark `SQL`). The project is known when an issue is filed, so the **project mask** only allows the components of the issue's own project at prediction time (HADOOP and ZOOKEEPER have only `build`, KAFKA has 4 components, SPARK 11). It needs no retraining.
+
+The models are the seed-42 models saved by `jira-nlp export --models all`. Their plain scores are within 1 seed SD of the full-test table, except the LSTM, whose seed 42 (0.546 / 0.331) is one of its better runs.
+
+| Model | Mask | Accuracy | Macro-F1 | Acc SPARK | Acc other | Gap (A − B) | Cross-project errors, other | Gap by length |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| DistilBERT | – | 0.748 | 0.637 | 0.743 | 0.790 | −0.047 [−0.081, −0.012] | 72 / 670 | −0.068 |
+| DistilBERT | ✓ | **0.762** | 0.665 | 0.747 | 0.881 | −0.134 | 0 | −0.067 |
+| Feedforward | – | 0.719 | 0.637 | 0.719 | 0.721 | −0.002 [−0.035, 0.036] | 119 / 670 | −0.039 |
+| Feedforward | ✓ | 0.741 | **0.681** | 0.723 | 0.882 | −0.159 | 0 | −0.042 |
+| TF-IDF + LR | – | 0.702 | 0.589 | 0.708 | 0.652 | +0.056 [0.021, 0.095] | 176 / 670 | −0.052 |
+| TF-IDF + LR | ✓ | 0.728 | 0.631 | 0.711 | 0.867 | −0.156 | 0 | −0.058 |
+| Transformer | – | 0.668 | 0.568 | 0.667 | 0.681 | −0.014 [−0.051, 0.024] | 140 / 670 | −0.068 |
+| Transformer | ✓ | 0.689 | 0.607 | 0.673 | 0.818 | −0.145 | 0 | −0.071 |
+| LSTM (seed 42) | – | 0.546 | 0.331 | 0.570 | 0.349 | +0.221 [0.181, 0.260] | 240 / 670 | −0.058 |
+| LSTM (seed 42) | ✓ | 0.579 | 0.413 | 0.574 | 0.622 | −0.049 | 0 | −0.073 |
+| GloVe + LR | – | 0.478 | 0.318 | 0.506 | 0.248 | +0.259 [0.222, 0.292] | 445 / 670 | +0.012 |
+| GloVe + LR | ✓ | 0.538 | 0.416 | 0.516 | 0.712 | −0.196 | 0 | −0.043 |
+
+- **The gap tracks model quality.** The weak models (GloVe, LSTM) are 22–26 points worse on the small projects, mostly because they send their issues to Spark components: GloVe does this for 445 of 670. DistilBERT, the strongest model, is the only one that is clearly *better* on the small projects (−4.7 points, interval excludes 0).
+- **Accuracy hides the cross-project errors.** Even DistilBERT sends 72 of 670 non-Spark issues (10.7%) to a Spark component, against 40 of 5,394 (0.7%) the other way.
+- **The project mask helps every model** by +1.4 to +6.0 points of accuracy and +0.028 to +0.098 macro-F1. Most of the gain is on the small projects: HADOOP and ZOOKEEPER issues become correct by construction, and `build` F1 for DistilBERT goes from 0.664 to 0.941. The gap therefore grows in favour of the small group (−13 to −20 points; LSTM −5), while SPARK accuracy rises a little for every model.
+- **With the mask, the feedforward net leads DistilBERT on macro-F1** (0.681 vs 0.665). DistilBERT keeps the higher accuracy (0.762 vs 0.741). Both are single runs.
+- **Short issues are harder for every model except GloVe** (gap −0.04 to −0.07, intervals exclude 0). A short issue has fewer words, so fewer keywords to match.
+
+Source: [`subgroup/subgroup.csv`](subgroup/subgroup.csv) (every column, with intervals), [`subgroup/split_info.json`](subgroup/split_info.json) (group sizes and allowed components). Rebuild with `jira-nlp export --models all` then `make subgroup` (1 minute).
+
+### Cost, latency and interpretability (Lab 7)
+
+Lab 7's four-dimension comparison. Training time is measured on the Apple M1 Pro (seed 42, from `artifacts/serve/*/meta.json`). Latency and interpretability are ratings from building each model.
+
+| Technique | Accuracy | Macro-F1 | Training | Latency per issue | Interpretability |
+|---|---:|---:|---|---|---|
+| TF-IDF + LR | 0.702 | 0.589 | 7 s, CPU | Very low | Very high: one weight per word and class |
+| Feedforward | 0.719 | 0.639 | 46 s, CPU | Very low | Low |
+| GloVe + LR | 0.478 | 0.318 | 3 s (+ GloVe load), CPU | Low | Low |
+| LSTM | 0.478 | 0.225 | 64 s, CPU; unstable across seeds | Low | Very low |
+| Transformer | 0.668 | 0.575 | 41 s, CPU | Low | Low |
+| DistilBERT | 0.749 | 0.638 | 17 min, Apple GPU | Medium; needs a GPU to be fast | Very low |
+| Best prompt (CoT), 100-issue sample | 0.210 | 0.088 | none | Very high: about 5 s per issue on CPU | Medium: writes a reason, which may not be faithful |
+| RAG, 100-issue sample | 0.100 | 0.065 | none (TF-IDF index) | High | High: the retrieved neighbours can be shown |
+
 ## Per-class F1 (full test set, seed 42 for the seeded models)
 
 | Class | Test support | TF-IDF + LR | Feedforward | 3-NN | GloVe + LR | LSTM | Transformer | DistilBERT |
@@ -110,6 +156,7 @@ Confusion matrices for every model are in [`figures/`](figures).
 
 - **Numbers that changed from the original lab submissions**, and why:
   - **LSTM:** 0.571 / 0.341 in Lab 4. That notebook seeded the training loop but not the weight initialisation, so its number was one draw from the distribution above. Seeded with 42, the same notebook now gives 0.488 / 0.250.
+  - **Transformer:** the Lab 5 submission scored 0.668 / 0.586. That notebook seeded only the data shuffle, not the weight initialisation. Notebook 03 now seeds TensorFlow with 42 and gives 0.678 / 0.593.
   - **GloVe:** 0.448 / 0.287 in the labs. The labs split on whitespace, so `join.` or `(Spark)` kept their punctuation and missed GloVe. The repo's tokenizer (`[a-z0-9]+`) finds more known words.
   - **Email addresses** were removed from 11 of the 30,318 issues before publishing (personal data, and no signal for the label). This moves scores by at most 0.002.
 

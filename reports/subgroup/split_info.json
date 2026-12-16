@@ -1,0 +1,37 @@
+{
+  "major_project": "SPARK",
+  "test_projects": {
+    "SPARK": 5394,
+    "KAFKA": 564,
+    "HADOOP": 95,
+    "ZOOKEEPER": 11
+  },
+  "median_words": 25.0,
+  "allowed_components": {
+    "SPARK": [
+      "Build",
+      "Connect",
+      "Documentation",
+      "Kubernetes",
+      "Pandas API on Spark",
+      "Project Infra",
+      "PySpark",
+      "SQL",
+      "Spark Core",
+      "Structured Streaming",
+      "Tests"
+    ],
+    "KAFKA": [
+      "build",
+      "clients",
+      "consumer",
+      "streams"
+    ],
+    "HADOOP": [
+      "build"
+    ],
+    "ZOOKEEPER": [
+      "build"
+    ]
+  }
+}

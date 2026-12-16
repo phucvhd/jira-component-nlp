@@ -28,6 +28,7 @@ Test set: 6,064 issues, a stratified 20% split with `random_state=42`. Macro-F1 
 
 - **The two winners split the metrics.** DistilBERT wins accuracy and 10 of 15 classes. On macro-F1 it ties with a feedforward net on TF-IDF that trains in 43 seconds on a CPU, because DistilBERT gets no Kafka `consumer` issue right (31 test issues).
 - **Keywords decide most labels.** Terms like `maven`, `k8s`, `pyspark` and `rocksdb` carry the signal, so sparse TF-IDF features beat dense GloVe averages by 0.27 macro-F1 and beat both from-scratch sequence models.
+- **Smaller projects get a different kind of error, and the project field fixes it.** Kafka, Hadoop and ZooKeeper issues are 11% of the test set. Every model sends some of them to a Spark component (DistilBERT 72 of 670, GloVe 445). Allowing only the components of the issue's own project removes these errors without retraining and raises every model's macro-F1 by 0.03–0.10; the feedforward net then leads DistilBERT on macro-F1, 0.681 vs 0.665 ([subgroup check](reports/model_comparison.md#subgroup-check-and-project-mask-lab-7)).
 - **The LSTM's weak score is mostly a padding artefact.** Padding before the text instead of after it raises its macro-F1 from 0.225 ± 0.104 to 0.504 ± 0.031 ([ablation](reports/model_comparison.md#ablation-lstm-padding-direction)).
 
 ![Accuracy and macro-F1 for every model](reports/figures/model_comparison.png)
@@ -57,7 +58,7 @@ git clone https://github.com/phucvhd/jira-component-nlp.git
 cd jira-component-nlp
 python3.12 -m venv .venv && source .venv/bin/activate
 make setup          # pip install -r requirements.txt, then this package
-make test           # 37 tests, no GPU or model download needed
+make test           # 43 tests, no GPU or model download needed
 ```
 
 **2. GloVe vectors** (only the GloVe model and notebook 01 need them)
@@ -72,6 +73,8 @@ make glove          # downloads glove.6B.zip (822 MB), keeps glove.6B.100d.txt (
 make reproduce      # every model on the full data, 5 seeds → reports/results.csv, results_by_seed.csv, figures/
 make ablation-lstm  # LSTM padding ablation → reports/ablations/
 make reproduce-llm  # prompting + RAG on the 100-issue sample → reports/llm/
+jira-nlp export --models all   # save the seed-42 models to artifacts/serve/
+make subgroup       # Lab 7 subgroup gaps + project mask → reports/subgroup/
 ```
 
 **4. Lab notebooks**
@@ -112,6 +115,7 @@ Measured on the machine above. Everything except DistilBERT runs on a CPU in min
 | 6 | Fine-tuned DistilBERT | [`04_lab6`](notebooks/04_lab6_finetune_prompting_rag.ipynb) | [`bert.py`](src/jira_nlp/models/bert.py) | `distilbert` |
 | 6 | Zero-shot / few-shot / chain-of-thought | [`04_lab6`](notebooks/04_lab6_finetune_prompting_rag.ipynb) | [`prompting.py`](src/jira_nlp/models/prompting.py) | `llm_zero_shot`, `llm_few_shot`, `llm_cot` |
 | 6 | TF-IDF retrieval (3-NN) and RAG | [`04_lab6`](notebooks/04_lab6_finetune_prompting_rag.ipynb) | [`retrieval.py`](src/jira_nlp/models/retrieval.py), [`prompting.py`](src/jira_nlp/models/prompting.py) | `tfidf_knn`, `rag` |
+| 7 | Subgroup check and project mask | – | [`subgroup.py`](src/jira_nlp/evaluation/subgroup.py) | `jira-nlp subgroup` |
 
 Notebook 01 is the Checkpoint 2 notebook, which covers Labs 1–3 on the shared split. The modules use the lab hyperparameters, set in [`configs/default.yaml`](configs/default.yaml). Where a module departs from its notebook, the module's docstring says how and why: GloVe tokenization, the Transformer's framework, and seeding.
 
@@ -164,6 +168,7 @@ jira-nlp compare --models light --sample          # smoke run on the committed 4
 jira-nlp compare --models lstm transformer --save --reports reports/seq
 jira-nlp train --model distilbert --save --reports reports/bert
 jira-nlp compare --models llm --eval-limit 100    # LLM strategies on a seeded 100-issue sample
+jira-nlp subgroup --models distilbert feedforward # subgroup gaps + project mask for exported models
 ```
 
 Groups for `--models`: `light` (`tfidf_logreg`, `feedforward`, `tfidf_knn`), `llm` (the four LLM strategies), `all` (every model except the LLM strategies). Pass `--config my.yaml` to override any value in [`configs/default.yaml`](configs/default.yaml). To add a model, subclass `BaseTextClassifier` and register a builder in [`models/registry.py`](src/jira_nlp/models/registry.py).

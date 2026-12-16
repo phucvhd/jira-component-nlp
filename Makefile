@@ -1,4 +1,4 @@
-.PHONY: help setup glove test sample reproduce reproduce-llm ablation-lstm notebooks clean-data
+.PHONY: help setup glove test sample reproduce reproduce-llm ablation-lstm subgroup notebooks clean-data
 
 PY ?= python3
 NOTEBOOKS := $(wildcard notebooks/*.ipynb)
@@ -11,6 +11,7 @@ help:
 	@echo "reproduce      Train every model on the full data and rewrite reports/, 5 seeds (31 min; DistilBERT needs a GPU/MPS)"
 	@echo "reproduce-llm  Prompting + RAG on the 100-issue sample, into reports/llm/ (16 min; downloads Qwen2.5-0.5B)"
 	@echo "ablation-lstm  LSTM with pre- vs post-padding, 5 seeds each, into reports/ablations/ (11 min)"
+	@echo "subgroup       Lab 7 subgroup gaps + project mask for the exported models, into reports/subgroup/ (2 min; needs jira-nlp export --models all first)"
 	@echo "notebooks      Re-execute every lab notebook top to bottom, in place (40 min)"
 	@echo "clean-data     Rebuild the clean dataset from raw (needs data/processed/jira_issues_all.jsonl)"
 
@@ -39,6 +40,9 @@ ablation-lstm:
 	jira-nlp compare --models lstm --seeds 42 43 44 45 46 --save --reports reports/ablations/lstm_post_padding
 	jira-nlp compare --models lstm --seeds 42 43 44 45 46 --config configs/ablation_lstm_prepad.yaml \
 		--save --reports reports/ablations/lstm_pre_padding
+
+subgroup:
+	jira-nlp subgroup --artifacts artifacts/serve --reports reports/subgroup
 
 notebooks:
 	for nb in $(NOTEBOOKS); do \
