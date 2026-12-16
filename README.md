@@ -4,7 +4,7 @@
 
 Every Apache JIRA issue is filed under a **component** (SQL, Kafka Streams, Build...), and the component decides which maintainers see it. This project predicts the component from the issue's title and description. It compares every technique from the IE 7500 (Applied NLP) Module Labs on one dataset, one train/test split and one metric: a TF-IDF baseline, a feedforward network, static GloVe embeddings, an LSTM, a Transformer trained from scratch, fine-tuned DistilBERT, and LLM prompting and retrieval (RAG). The techniques live in one modular Python package (`src/jira_nlp`) with a `jira-nlp` command line. The original lab notebooks are kept alongside it and run top to bottom.
 
-**Full results and analysis: [`reports/model_comparison.md`](reports/model_comparison.md)**
+**Full results and analysis: [`reports/model_comparison.md`](reports/model_comparison.md). Final report: [`reports/final.pdf`](reports/final.pdf)**
 
 ## Results
 

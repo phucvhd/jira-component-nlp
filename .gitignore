@@ -30,3 +30,8 @@ hf_cache/
 # Keep the committed, model-ready dataset and the small sample:
 !data/processed/jira_clean.jsonl
 !data/sample/
+
+# Local report sources and non-lab PDFs; only the final report PDF is published
+report/
+reports/*.pdf
+!reports/final.pdf

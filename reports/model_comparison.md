@@ -164,7 +164,6 @@ Confusion matrices for every model are in [`figures/`](figures).
 
 See the [README](../README.md#reproducing-from-scratch): `make setup`, `make glove`, `make reproduce` (31 minutes on an Apple M1 Pro, 18 of them DistilBERT on the GPU), `make reproduce-llm`, `make ablation-lstm`, `make notebooks`.
 
-## Other reports in this folder
+## Final report
 
-- [`checkpoint_consolidated_report.pdf`](checkpoint_consolidated_report.pdf): Checkpoint 2, Labs 1–3 on the shared split, with reflection.
-- [`eda_apache_jira_issues.pdf`](eda_apache_jira_issues.pdf), [`eda_jira_issues_all.pdf`](eda_jira_issues_all.pdf): exploratory data analysis of the collected issues.
+- [`final.pdf`](final.pdf): the final report, with the full method descriptions, results and analysis.
